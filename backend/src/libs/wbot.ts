@@ -21,6 +21,7 @@ import { Agent } from "https";
 import { Mutex } from "async-mutex";
 import { Socket } from "socket.io-client";
 import Whatsapp from "../models/Whatsapp";
+import Company from "../models/Company";
 import { logger, loggerBaileys } from "../utils/logger";
 import authState from "../helpers/authState";
 import AppError from "../errors/AppError";
@@ -197,6 +198,10 @@ export const initWASocket = async (
         if (!whatsappUpdate) return;
 
         const { id, name, provider } = whatsappUpdate;
+        const company = await Company.findByPk(whatsappUpdate.companyId, {
+          attributes: ["whatsappHistorySyncEnabled"]
+        });
+        const syncFullHistory = company?.whatsappHistorySyncEnabled === true;
 
         function handleReachoutTimelock(
           timelock: {
@@ -377,7 +382,7 @@ export const initWASocket = async (
           msgRetryCounterCache,
           // Ask WhatsApp for the conversation history on the first connection.
           // The history is persisted by the messaging-history.set listener.
-          syncFullHistory: true,
+          syncFullHistory,
           generateHighQualityLinkPreview: true,
           getMessage,
           agent: proxy,

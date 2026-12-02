@@ -106,7 +106,9 @@ const messages = {
           bimonthly: "Bimonthly",
           quarterly: "Quarterly",
           semiannual: "Semiannual",
-          annual: "Annual"
+          annual: "Annual",
+          whatsappHistory: "Recover previous conversations",
+          whatsappHistoryDays: "Previous days"
         },
         buttons: {
           clear: "Clear",

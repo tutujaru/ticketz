@@ -98,6 +98,8 @@ export function CompanyForm(props) {
     planId: "",
     status: true,
     campaignsEnabled: false,
+    whatsappHistorySyncEnabled: false,
+    whatsappHistorySyncDays: 0,
     dueDate: "",
     recurrence: "",
     ...initialValue
@@ -329,6 +331,46 @@ export function CompanyForm(props) {
                     fullWidth
                     margin="dense"
                   />
+                </FormControl>
+              </Grid>
+              <Grid xs={12} sm={6} md={3} item>
+                <FormControl margin="dense" variant="outlined" fullWidth>
+                  <InputLabel htmlFor="whatsapp-history-selection">
+                    {i18n.t("companiesManager.form.whatsappHistory")}
+                  </InputLabel>
+                  <Field
+                    as={Select}
+                    id="whatsapp-history-selection"
+                    label={i18n.t("companiesManager.form.whatsappHistory")}
+                    labelId="whatsapp-history-selection-label"
+                    name="whatsappHistorySyncEnabled"
+                    margin="dense"
+                  >
+                    <MenuItem value={true}>{i18n.t("common.enabled")}</MenuItem>
+                    <MenuItem value={false}>
+                      {i18n.t("common.disabled")}
+                    </MenuItem>
+                  </Field>
+                </FormControl>
+              </Grid>
+              <Grid xs={12} sm={6} md={2} item>
+                <FormControl margin="dense" variant="outlined" fullWidth>
+                  <InputLabel htmlFor="whatsapp-history-days-selection">
+                    {i18n.t("companiesManager.form.whatsappHistoryDays")}
+                  </InputLabel>
+                  <Field
+                    as={Select}
+                    id="whatsapp-history-days-selection"
+                    label={i18n.t("companiesManager.form.whatsappHistoryDays")}
+                    labelId="whatsapp-history-days-selection-label"
+                    name="whatsappHistorySyncDays"
+                    margin="dense"
+                    disabled={!values.values.whatsappHistorySyncEnabled}
+                  >
+                    <MenuItem value={1}>1</MenuItem>
+                    <MenuItem value={2}>2</MenuItem>
+                    <MenuItem value={3}>3</MenuItem>
+                  </Field>
                 </FormControl>
               </Grid>
               <Grid xs={12} sm={6} md={2} item>
@@ -701,6 +743,8 @@ export default function CompaniesManager() {
       planId: "",
       status: true,
       campaignsEnabled: false,
+      whatsappHistorySyncEnabled: false,
+      whatsappHistorySyncDays: 0,
       allowTributaryDividaAtiva: false,
       allowTributaryIptu: false,
       dueDate: "",
@@ -729,6 +773,12 @@ export default function CompaniesManager() {
       planId: data.planId || "",
       status: data.status === false ? false : true,
       campaignsEnabled,
+      whatsappHistorySyncEnabled: data.whatsappHistorySyncEnabled === true,
+      whatsappHistorySyncDays: [1, 2, 3].includes(
+        Number(data.whatsappHistorySyncDays)
+      )
+        ? Number(data.whatsappHistorySyncDays)
+        : 0,
       allowTributaryDividaAtiva: data.allowTributaryDividaAtiva === true,
       allowTributaryIptu: data.allowTributaryIptu === true,
       dueDate: data.dueDate || "",

@@ -82,6 +82,14 @@ class Company extends Model<Company> {
   @Column
   allowTributaryIptu: boolean;
 
+  @Default(false)
+  @Column
+  whatsappHistorySyncEnabled: boolean;
+
+  @Default(0)
+  @Column
+  whatsappHistorySyncDays: number;
+
   @CreatedAt
   createdAt: Date;
 

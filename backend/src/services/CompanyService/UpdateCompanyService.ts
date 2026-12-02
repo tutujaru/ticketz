@@ -17,6 +17,8 @@ interface CompanyData {
   language?: string;
   allowTributaryDividaAtiva?: boolean;
   allowTributaryIptu?: boolean;
+  whatsappHistorySyncEnabled?: boolean;
+  whatsappHistorySyncDays?: number;
 }
 
 const UpdateCompanyService = async (
@@ -34,7 +36,9 @@ const UpdateCompanyService = async (
     recurrence,
     language,
     allowTributaryDividaAtiva,
-    allowTributaryIptu
+    allowTributaryIptu,
+    whatsappHistorySyncEnabled,
+    whatsappHistorySyncDays
   } = companyData;
 
   if (!company) {
@@ -55,7 +59,11 @@ const UpdateCompanyService = async (
     ...(allowTributaryDividaAtiva !== undefined && {
       allowTributaryDividaAtiva
     }),
-    ...(allowTributaryIptu !== undefined && { allowTributaryIptu })
+    ...(allowTributaryIptu !== undefined && { allowTributaryIptu }),
+    ...(whatsappHistorySyncEnabled !== undefined && {
+      whatsappHistorySyncEnabled
+    }),
+    ...(whatsappHistorySyncDays !== undefined && { whatsappHistorySyncDays })
   });
 
   if (allowTributaryDividaAtiva === false) {

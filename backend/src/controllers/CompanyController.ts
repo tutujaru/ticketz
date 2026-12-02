@@ -36,6 +36,8 @@ type CompanyData = {
   recurrence?: string;
   allowTributaryDividaAtiva?: boolean;
   allowTributaryIptu?: boolean;
+  whatsappHistorySyncEnabled?: boolean;
+  whatsappHistorySyncDays?: number;
 };
 
 type SchedulesData = {
@@ -102,7 +104,9 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
   const newCompany: CompanyData = req.body;
 
   const schema = Yup.object().shape({
-    name: Yup.string().required()
+    name: Yup.string().required(),
+    whatsappHistorySyncEnabled: Yup.boolean(),
+    whatsappHistorySyncDays: Yup.number().integer().oneOf([0, 1, 2, 3])
   });
 
   try {
@@ -169,7 +173,9 @@ export const update = async (
   const companyData: CompanyData = req.body;
 
   const schema = Yup.object().shape({
-    name: Yup.string()
+    name: Yup.string(),
+    whatsappHistorySyncEnabled: Yup.boolean(),
+    whatsappHistorySyncDays: Yup.number().integer().oneOf([0, 1, 2, 3])
   });
 
   try {

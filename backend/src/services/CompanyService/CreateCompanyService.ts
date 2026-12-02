@@ -17,6 +17,8 @@ interface CompanyData {
   language?: string;
   allowTributaryDividaAtiva?: boolean;
   allowTributaryIptu?: boolean;
+  whatsappHistorySyncEnabled?: boolean;
+  whatsappHistorySyncDays?: number;
 }
 
 const CreateCompanyService = async (
@@ -34,7 +36,9 @@ const CreateCompanyService = async (
     recurrence,
     language,
     allowTributaryDividaAtiva,
-    allowTributaryIptu
+    allowTributaryIptu,
+    whatsappHistorySyncEnabled,
+    whatsappHistorySyncDays
   } = companyData;
 
   const companySchema = Yup.object().shape({
@@ -73,7 +77,9 @@ const CreateCompanyService = async (
     recurrence,
     language,
     allowTributaryDividaAtiva,
-    allowTributaryIptu
+    allowTributaryIptu,
+    whatsappHistorySyncEnabled,
+    whatsappHistorySyncDays
   });
   const [user, created] = await User.findOrCreate({
     where: { name, email },

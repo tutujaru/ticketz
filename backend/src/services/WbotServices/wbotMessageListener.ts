@@ -54,6 +54,7 @@ import CampaignShipping from "../../models/CampaignShipping";
 import { campaignQueue } from "../../queues/campaign";
 import User from "../../models/User";
 import Setting from "../../models/Setting";
+import Company from "../../models/Company";
 import { debounce } from "../../helpers/Debounce";
 import { getMessageFileOptions, MediaInfo } from "./SendWhatsAppMedia";
 import { makeRandomId } from "../../helpers/MakeRandomId";
@@ -2331,9 +2332,30 @@ const wbotMessageListener = async (
   try {
     wbot.ev.on("messaging-history.set", async history => {
       await historySyncMutex.runExclusive(async () => {
+        const company = await Company.findByPk(companyId, {
+          attributes: ["whatsappHistorySyncEnabled", "whatsappHistorySyncDays"]
+        });
+        const historySyncEnabled = company?.whatsappHistorySyncEnabled === true;
+        const historySyncDays = Number(company?.whatsappHistorySyncDays || 0);
+        const cutoffTimestamp = [1, 2, 3].includes(historySyncDays)
+          ? Math.floor(Date.now() / 1000) - historySyncDays * 24 * 60 * 60
+          : 0;
+
+        if (!historySyncEnabled || cutoffTimestamp === 0) {
+          logger.info(
+            { companyId, enabled: historySyncEnabled, days: historySyncDays },
+            "WhatsApp conversation history import disabled or invalid"
+          );
+          return;
+        }
+
         const messages = (history.messages || [])
           .filter(filterMessages)
           .filter(message => Boolean(message?.key?.id && message?.message))
+          .filter(message => {
+            const timestamp = Number(message.messageTimestamp || 0);
+            return timestamp >= cutoffTimestamp;
+          })
           .sort(
             (left, right) =>
               Number(left.messageTimestamp || 0) -
