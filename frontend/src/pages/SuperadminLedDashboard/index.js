@@ -86,6 +86,7 @@ const useStyles = makeStyles(() => ({
   slideTitle: {
     fontSize: "clamp(1.3rem, 2.4vw, 2.4rem)",
     fontWeight: 800,
+    color: "#ffffff",
     marginBottom: 8
   },
   slideHint: {
@@ -113,6 +114,7 @@ const useStyles = makeStyles(() => ({
   metricValue: {
     fontSize: "clamp(2rem, 4vw, 4rem)",
     fontWeight: 800,
+    color: "#ffffff",
     lineHeight: 1
   },
   metricIcon: { color: "#5eead4", fontSize: 32 },
@@ -128,6 +130,7 @@ const useStyles = makeStyles(() => ({
   listName: {
     fontSize: "clamp(.9rem, 1.3vw, 1.2rem)",
     fontWeight: 600,
+    color: "#ffffff",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap"
@@ -158,7 +161,11 @@ const useStyles = makeStyles(() => ({
     gap: 10,
     marginBottom: 12
   },
-  sideTitle: { fontSize: "clamp(1.05rem, 1.5vw, 1.45rem)", fontWeight: 800 },
+  sideTitle: {
+    fontSize: "clamp(1.05rem, 1.5vw, 1.45rem)",
+    fontWeight: 800,
+    color: "#ffffff"
+  },
   count: { background: "#123e46", color: "#8ff5df", fontWeight: 800 },
   ticketList: { overflow: "auto", flex: 1 },
   ticket: { padding: "15px 0", borderBottom: "1px solid #203957" },
