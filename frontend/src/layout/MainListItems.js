@@ -18,6 +18,7 @@ import FlashOnIcon from "@material-ui/icons/FlashOn";
 import HelpOutlineIcon from "@material-ui/icons/HelpOutline";
 import CodeRoundedIcon from "@material-ui/icons/CodeRounded";
 import EventIcon from "@material-ui/icons/Event";
+import TvIcon from "@material-ui/icons/Tv";
 
 import LocalOfferIcon from "@material-ui/icons/LocalOffer";
 import EventAvailableIcon from "@material-ui/icons/EventAvailable";
@@ -451,6 +452,13 @@ const MainListItems = props => {
               primary="Dashboard"
               icon={<DashboardOutlinedIcon />}
             />
+            {user.super && (
+              <ListItemLink
+                to="/superadmin/led-dashboard"
+                primary="Painel operacional"
+                icon={<TvIcon />}
+              />
+            )}
           </>
         )}
       />

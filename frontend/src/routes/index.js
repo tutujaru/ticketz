@@ -35,6 +35,7 @@ import Annoucements from "../pages/Annoucements";
 import Chat from "../pages/Chat";
 import ToDoList from "../pages/ToDoList/";
 import Subscription from "../pages/Subscription/";
+import SuperadminLedDashboard from "../pages/SuperadminLedDashboard";
 
 const Routes = () => {
   const [showCampaigns, setShowCampaigns] = useState(false);
@@ -59,6 +60,12 @@ const Routes = () => {
               component={ResetPassword}
             />
             <Route exact path="/signup" component={Signup} />
+            <Route
+              exact
+              path="/superadmin/led-dashboard"
+              component={SuperadminLedDashboard}
+              isPrivate
+            />
             <Route
               exact
               path="/consultar-protocolo"
