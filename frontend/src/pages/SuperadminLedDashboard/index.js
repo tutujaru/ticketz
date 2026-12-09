@@ -33,6 +33,7 @@ import { SocketContext } from "../../context/Socket/SocketContext";
 import api from "../../services/api";
 
 const SLIDE_INTERVAL = 15000;
+const TICKETS_PER_PAGE = 4;
 
 const useStyles = makeStyles(() => ({
   root: {
@@ -167,7 +168,11 @@ const useStyles = makeStyles(() => ({
     color: "#ffffff"
   },
   count: { background: "#123e46", color: "#8ff5df", fontWeight: 800 },
-  ticketList: { overflow: "auto", flex: 1 },
+  ticketList: {
+    overflow: "hidden",
+    flex: 1,
+    minHeight: 0
+  },
   ticket: { padding: "15px 0", borderBottom: "1px solid #203957" },
   ticketName: {
     fontSize: "clamp(.9rem, 1.15vw, 1.1rem)",
@@ -245,6 +250,7 @@ export default function SuperadminLedDashboard() {
   const [paused, setPaused] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [clock, setClock] = useState(new Date());
+  const [ticketPage, setTicketPage] = useState(0);
 
   const loadData = useCallback(async () => {
     if (!authenticatedUser?.super) return;
@@ -328,6 +334,29 @@ export default function SuperadminLedDashboard() {
   const onlineUsers = usersStatus.filter(
     item => item.online === true || item.online === "true"
   ).length;
+  const ticketPageCount = Math.max(
+    Math.ceil(tickets.length / TICKETS_PER_PAGE),
+    1
+  );
+  const visibleTickets = tickets.slice(
+    ticketPage * TICKETS_PER_PAGE,
+    ticketPage * TICKETS_PER_PAGE + TICKETS_PER_PAGE
+  );
+
+  useEffect(() => {
+    setTicketPage(currentPage =>
+      Math.min(currentPage, Math.max(ticketPageCount - 1, 0))
+    );
+  }, [ticketPageCount]);
+
+  useEffect(() => {
+    if (paused || ticketPageCount <= 1) return undefined;
+    const timer = setInterval(
+      () => setTicketPage(page => (page + 1) % ticketPageCount),
+      10000
+    );
+    return () => clearInterval(timer);
+  }, [paused, ticketPageCount]);
 
   const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
@@ -546,7 +575,7 @@ export default function SuperadminLedDashboard() {
           <Divider style={{ background: "#203957" }} />
           <div className={classes.ticketList}>
             {tickets.length ? (
-              tickets.map(ticket => (
+              visibleTickets.map(ticket => (
                 <div className={classes.ticket} key={ticket.id}>
                   <Typography className={classes.ticketName}>
                     {ticket.contact?.name ||
@@ -572,7 +601,13 @@ export default function SuperadminLedDashboard() {
           </div>
           <div className={classes.footer}>
             <span>Atualizado: {formatDateTime(lastUpdated)}</span>
-            <span>{paused ? "Slides pausados" : "Troca automática"}</span>
+            <span>
+              {ticketPageCount > 1
+                ? `Página ${ticketPage + 1}/${ticketPageCount}`
+                : paused
+                  ? "Slides pausados"
+                  : "Tempo real"}
+            </span>
           </div>
         </Paper>
       </div>
