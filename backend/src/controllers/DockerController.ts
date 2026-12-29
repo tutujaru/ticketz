@@ -9,6 +9,7 @@ import ListContainersService from "../services/DockerServices/ListContainersServ
 import RestartContainerService from "../services/DockerServices/RestartContainerService";
 import UpdateAllContainersService from "../services/DockerServices/UpdateAllContainersService";
 import UpdateContainerService from "../services/DockerServices/UpdateContainerService";
+import UpdateRepositoryService from "../services/DockerServices/UpdateRepositoryService";
 
 interface DockerErrorLike {
   code?: string;
@@ -124,6 +125,14 @@ export const updateAll = async (
   } catch (err) {
     rethrowAsAppError(err);
   }
+};
+
+export const updateRepository = async (
+  _req: Request,
+  res: Response
+): Promise<Response> => {
+  const result = await UpdateRepositoryService();
+  return res.status(200).json(result);
 };
 
 export const checkUpdate = async (

@@ -107,6 +107,33 @@ dockerRoutes.post(
 
 /**
  * @openapi
+ * /docker/repository/update:
+ *   post:
+ *     tags:
+ *       - Docker
+ *     summary: Update the Ticketz repository
+ *     description: Executes the fixed update script configured on the server.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Repository update result
+ *       401:
+ *         description: Access denied
+ *       409:
+ *         description: Another update is already running
+ *       503:
+ *         description: Update script is not configured
+ */
+dockerRoutes.post(
+  "/docker/repository/update",
+  isAuth,
+  isSuper,
+  DockerController.updateRepository
+);
+
+/**
+ * @openapi
  * /docker/updates/daily-check:
  *   get:
  *     tags:

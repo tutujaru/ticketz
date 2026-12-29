@@ -171,6 +171,18 @@ const ContainersManager = () => {
     }
   };
 
+  const handleUpdateRepository = async () => {
+    setBusy(prev => ({ ...prev, __repository: "update" }));
+    try {
+      await api.post("/docker/repository/update");
+      toast.success(i18n.t("settings.docker.toasts.repositoryUpdate"));
+      window.location.href = "/?restart=1";
+    } catch (err) {
+      setBusy(prev => ({ ...prev, __repository: null }));
+      toastError(err);
+    }
+  };
+
   const handleUpdate = async container => {
     setBusy(prev => ({ ...prev, [container.id]: "update" }));
     try {
@@ -224,6 +236,8 @@ const ContainersManager = () => {
     setConfirmAction(null);
     if (action === "updateBackendFrontend") {
       handleUpdateBackendFrontend();
+    } else if (action === "updateRepository") {
+      handleUpdateRepository();
     } else if (action === "update") {
       handleUpdate(container);
     } else if (action === "restart") {
@@ -290,6 +304,16 @@ const ContainersManager = () => {
               : i18n.t("settings.docker.actions.updateBackendFrontend")}
           </Button>
         )}
+        <Button
+          variant="contained"
+          color="secondary"
+          onClick={() => openConfirm({ repository: true }, "updateRepository")}
+          disabled={loading || !!busy.__repository || !!busy.__backendFrontend}
+        >
+          {busy.__repository === "update"
+            ? i18n.t("settings.docker.actions.updatingRepository")
+            : i18n.t("settings.docker.actions.updateRepository")}
+        </Button>
       </div>
 
       <TableContainer component={Paper} className={classes.tableContainer}>
@@ -431,6 +455,8 @@ const ContainersManager = () => {
           title={
             confirmAction.action === "updateBackendFrontend"
               ? i18n.t("settings.docker.confirm.updateAllTitle")
+              : confirmAction.action === "updateRepository"
+                ? i18n.t("settings.docker.confirm.updateRepositoryTitle")
               : confirmAction.action === "update"
                 ? i18n.t("settings.docker.confirm.updateTitle", {
                     name: confirmAction.container.name
@@ -442,6 +468,8 @@ const ContainersManager = () => {
         >
           {confirmAction.action === "updateBackendFrontend"
             ? i18n.t("settings.docker.confirm.updateAllBody")
+            : confirmAction.action === "updateRepository"
+              ? i18n.t("settings.docker.confirm.updateRepositoryBody")
             : confirmAction.action === "update"
               ? i18n.t("settings.docker.confirm.updateBody", {
                   image: confirmAction.container.image

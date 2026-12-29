@@ -1165,6 +1165,8 @@ const messages = {
             checkUpdate: "Verificar atualização",
             updateBackendFrontend: "Atualizar backend e frontend",
             updatingBackendFrontend: "Atualizando backend e frontend...",
+            updateRepository: "Atualizar repositório",
+            updatingRepository: "Atualizando repositório...",
             update: "Pull + reiniciar",
             restart: "Reiniciar"
           },
@@ -1175,7 +1177,9 @@ const messages = {
             selfRestart:
               "O backend está reiniciando. Aguarde alguns instantes e recarregue a página.",
             restarted: "{{name}} reiniciado",
-            noUpdates: "Nenhuma atualização disponível."
+            noUpdates: "Nenhuma atualização disponível.",
+            repositoryUpdate:
+              "Repositório atualizado. Os serviços serão reiniciados; aguarde alguns instantes."
           },
           confirm: {
             updateTitle: "Atualizar {{name}}",
@@ -1188,7 +1192,10 @@ const messages = {
             restartBody:
               'O container "{{name}}" será reiniciado. Deseja continuar?',
             selfWarning:
-              "Este é o container do backend: a aplicação ficará indisponível por alguns instantes."
+              "Este é o container do backend: a aplicação ficará indisponível por alguns instantes.",
+            updateRepositoryTitle: "Atualizar repositório",
+            updateRepositoryBody:
+              "O sistema executará o script seguro configurado na VPS para buscar a versão mais recente do repositório e reiniciar os serviços. Deseja continuar?"
           },
           dashboardBanner: {
             title: "Atualizações de containers disponíveis",
