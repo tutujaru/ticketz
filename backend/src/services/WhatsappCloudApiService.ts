@@ -18,7 +18,6 @@ import FindOrCreateTicketService from "./TicketServices/FindOrCreateTicketServic
 import CreateMessageService from "./MessageServices/CreateMessageService";
 import { getIO } from "../libs/socket";
 import formatBody from "../helpers/Mustache";
-import { logger } from "../utils/logger";
 
 const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v26.0";
 const GRAPH_URL = `https://graph.facebook.com/${GRAPH_VERSION}`;
@@ -235,106 +234,11 @@ const sendCloudBotText = async (
   });
 };
 
-const truncateMenuText = (value: unknown, maxLength: number): string => {
-  const text = String(value || "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return text.length > maxLength
-    ? `${text.slice(0, maxLength - 1).trim()}…`
-    : text;
-};
-
-const sendCloudListMessage = async (
-  whatsapp: Whatsapp,
-  ticket: Ticket,
-  body: string,
-  rows: Array<{ id: string; title: string; description?: string }>
-) => {
-  const formattedBody = formatBody(body, ticket);
-  const response = await graphRequest(whatsapp, {
-    recipient_type: "individual",
-    to: ticket.contact.number.replace(/\D/g, ""),
-    type: "interactive",
-    interactive: {
-      type: "list",
-      body: { text: formattedBody },
-      action: {
-        button: "Selecione aqui",
-        sections: [
-          {
-            title: "Opções",
-            rows: rows.map(row => ({
-              id: String(row.id),
-              title: truncateMenuText(row.title, 24),
-              ...(row.description
-                ? { description: truncateMenuText(row.description, 72) }
-                : {})
-            }))
-          }
-        ]
-      }
-    }
-  });
-  const messageId = response?.messages?.[0]?.id;
-  if (!messageId) throw new AppError("ERR_WHATSAPP_CLOUD_API");
-
-  await CreateMessageService({
-    messageData: {
-      id: messageId,
-      ticketId: ticket.id,
-      contactId: ticket.contactId,
-      body: formattedBody,
-      fromMe: true,
-      read: true,
-      ack: 1,
-      remoteJid: `${ticket.contact.number}@s.whatsapp.net`,
-      dataJson: JSON.stringify(response)
-    },
-    companyId: ticket.companyId
-  });
-};
-
 const queueMenu = (queues: Queue[]) =>
   queues.map((queue, index) => `*[ ${index + 1} ]* - ${queue.name}`).join("\n");
 
 const queueOptionMenu = (options: QueueOption[]) =>
   options.map(option => `*[ ${option.option} ]* - ${option.title}`).join("\n");
-
-const sendCloudMenu = async (
-  whatsapp: Whatsapp,
-  ticket: Ticket,
-  body: string,
-  options: QueueOption[],
-  fallback: string,
-  includeBack = true
-) => {
-  const maxNativeOptions = includeBack ? 9 : 10;
-  if (options.length > 0 && options.length <= maxNativeOptions) {
-    const rows = options.map(option => ({
-      id: String(option.id),
-      title: option.title,
-      description: option.message || undefined
-    }));
-
-    if (includeBack) {
-      rows.push({
-        id: "#",
-        title: "Voltar ao menu principal",
-        description: undefined
-      });
-    }
-
-    try {
-      await sendCloudListMessage(whatsapp, ticket, body, rows);
-      return;
-    } catch (error) {
-      logger.warn({ error }, "Cloud interactive menu failed; using text menu");
-    }
-  }
-
-  await sendCloudBotText(whatsapp, ticket, fallback);
-};
 
 const startCloudQueue = async (
   whatsapp: Whatsapp,
@@ -349,11 +253,10 @@ const startCloudQueue = async (
   });
   ticket.queue = queue;
 
-  const body = queue.greetingMessage?.trim() || "Escolha uma opção:";
   const menu = [queue.greetingMessage?.trim(), queueOptionMenu(options)]
     .filter(Boolean)
     .join("\n\n");
-  await sendCloudMenu(whatsapp, ticket, body, options, menu);
+  await sendCloudBotText(whatsapp, ticket, menu);
 };
 
 const handleCloudChatbot = async (
@@ -383,25 +286,11 @@ const handleCloudChatbot = async (
     if (queues.length > 1) {
       await ticket.update({ chatbot: true });
       const body = whatsapp.greetingMessage || "Olá! Escolha uma opção:";
-      const fallback = `${body}\n\n${queueMenu(queues)}`;
-      if (queues.length <= 10) {
-        try {
-          await sendCloudListMessage(
-            whatsapp,
-            ticket,
-            body,
-            queues.map(queue => ({
-              id: String(queue.id),
-              title: queue.name
-            }))
-          );
-        } catch (error) {
-          logger.warn({ error }, "Cloud queue menu failed; using text menu");
-          await sendCloudBotText(whatsapp, ticket, fallback);
-        }
-      } else {
-        await sendCloudBotText(whatsapp, ticket, fallback);
-      }
+      await sendCloudBotText(
+        whatsapp,
+        ticket,
+        `${body}\n\n${queueMenu(queues)}`
+      );
     } else if (queues.length === 1) {
       await startCloudQueue(whatsapp, ticket, queues[0]);
     } else if (justCreated && whatsapp.greetingMessage?.trim()) {
@@ -428,19 +317,15 @@ const handleCloudChatbot = async (
         order: [["option", "ASC"]]
       });
       const body = parentOption?.message || "Escolha uma opção:";
-      await sendCloudMenu(
+      await sendCloudBotText(
         whatsapp,
         ticket,
-        body,
-        childOptions,
         [body, queueOptionMenu(childOptions)].filter(Boolean).join("\n\n")
       );
     } else {
-      await sendCloudMenu(
+      await sendCloudBotText(
         whatsapp,
         ticket,
-        queue.greetingMessage || "Escolha uma opção:",
-        queue.options || [],
         [queue.greetingMessage, queueOptionMenu(queue.options || [])]
           .filter(Boolean)
           .join("\n\n")
@@ -502,11 +387,9 @@ const handleCloudChatbot = async (
   const option = findQueueOption(availableOptions, messageBody);
   if (!option) {
     const body = currentOption?.message || queue.greetingMessage || "Escolha uma opção válida:";
-    await sendCloudMenu(
+    await sendCloudBotText(
       whatsapp,
       ticket,
-      body,
-      availableOptions,
       [body, queueOptionMenu(availableOptions)].filter(Boolean).join("\n\n")
     );
     return;
@@ -531,12 +414,9 @@ const handleCloudChatbot = async (
   });
 
   if (childOptions.length > 0) {
-    const body = option.message?.trim() || "Escolha uma opção:";
-    await sendCloudMenu(
+    await sendCloudBotText(
       whatsapp,
       ticket,
-      body,
-      childOptions,
       [option.message?.trim(), queueOptionMenu(childOptions)]
         .filter(Boolean)
         .join("\n\n")
