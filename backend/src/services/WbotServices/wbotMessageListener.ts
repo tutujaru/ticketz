@@ -46,6 +46,10 @@ import UserRating from "../../models/UserRating";
 import SendWhatsAppMessage from "./SendWhatsAppMessage";
 import Queue from "../../models/Queue";
 import QueueOption from "../../models/QueueOption";
+import {
+  findQueueOption as findQueueOptionFromTree,
+  normalizeQueueSelection as normalizeQueueSelectionFromTree
+} from "../QueueOptionService/QueueOptionTreeService";
 import VerifyCurrentSchedule, {
   ScheduleResult
 } from "../CompanyService/VerifyCurrentSchedule";
@@ -1135,25 +1139,13 @@ const emojiNumberOption = (number: number): string => {
 };
 
 const normalizeMenuSelection = (value: unknown): string =>
-  String(value || "")
-    .trim()
-    .replace(/^\[\s*|\s*\]$/g, "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase();
+  normalizeQueueSelectionFromTree(value);
 
 const findQueueOption = (
   options: QueueOption[] = [],
   selection: unknown
 ): QueueOption => {
-  const normalizedSelection = normalizeMenuSelection(selection);
-
-  return options.find(option => {
-    const values = [option.option, option.title, option.id];
-    return values.some(
-      value => normalizeMenuSelection(value) === normalizedSelection
-    );
-  });
+  return findQueueOptionFromTree(options, selection);
 };
 
 const sendMenu = async (
@@ -1461,9 +1453,28 @@ const handleChartbot = async (
   });
 
   const messageBody = await getBodyMessage(msg?.message);
+  const command = normalizeMenuSelection(messageBody);
+
+  if (command === "menu") {
+    await updateTicket(ticket, { queueOptionId: null, chatbot: true });
+    await sendMenu(wbot, ticket, queue);
+    return;
+  }
+
+  if (["sair", "cancelar", "atendente"].includes(command)) {
+    await updateTicket(ticket, { queueOptionId: null, chatbot: false });
+    const whatsapp = await Whatsapp.findByPk(ticket.whatsappId);
+    const transferMessage = whatsapp?.transferMessage?.trim();
+    const text = transferMessage || "Seu atendimento será encaminhado para um atendente.";
+    const sentMessage = await wbot.sendMessage(getJidOf(ticket), {
+      text: formatBody(text, ticket)
+    });
+    await verifyMessage(sentMessage, ticket, ticket.contact);
+    return;
+  }
 
   // voltar para o menu anterior
-  if (!isNil(queue) && !isNil(ticket.queueOptionId) && messageBody === "#") {
+  if (!isNil(queue) && !isNil(ticket.queueOptionId) && ["#", "voltar"].includes(command)) {
     const option = await QueueOption.findByPk(ticket.queueOptionId);
     const parentId = option?.parentId || null;
 
@@ -1483,7 +1494,7 @@ const handleChartbot = async (
     return;
 
     // voltar para o menu inicial
-  } else if (messageBody === "#") {
+  } else if (["#", "voltar"].includes(command)) {
     await updateTicket(ticket, {
       queueOptionId: null,
       chatbot: false,

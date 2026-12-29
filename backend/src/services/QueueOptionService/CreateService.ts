@@ -1,4 +1,5 @@
 import QueueOption from "../../models/QueueOption";
+import { validateQueueOptionInput } from "./QueueOptionTreeService";
 
 interface QueueOptionData {
   queueId: number;
@@ -11,6 +12,7 @@ interface QueueOptionData {
 const CreateService = async (
   queueOptionData: QueueOptionData
 ): Promise<QueueOption> => {
+  await validateQueueOptionInput(queueOptionData);
   const queueOption = await QueueOption.create(queueOptionData);
   return queueOption;
 };

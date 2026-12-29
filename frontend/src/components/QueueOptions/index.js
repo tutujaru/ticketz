@@ -113,8 +113,32 @@ export function QueueOptionStepper({ queueId, options, updateOptions }) {
   };
 
   const handleSave = async option => {
+    const title = String(option.title || "").trim();
+    const optionValue = String(option.option || "").trim();
+    if (!title || !optionValue) {
+      toastError({ message: "Informe o número e o título da opção." });
+      return;
+    }
+    const duplicated = options.some(
+      item =>
+        item !== option &&
+        (String(item.option || "")
+          .trim()
+          .toLowerCase() === optionValue.toLowerCase() ||
+          String(item.title || "")
+            .trim()
+            .toLowerCase() === title.toLowerCase())
+    );
+    if (duplicated) {
+      toastError({
+        message: "Já existe uma opção irmã com este número ou título."
+      });
+      return;
+    }
     try {
       const tempOption = { ...option };
+      tempOption.title = title;
+      tempOption.option = optionValue;
       tempOption.forwardQueueId = tempOption.forwardQueueId || null;
       if (option.id) {
         await api.request({
@@ -217,7 +241,6 @@ export function QueueOptionStepper({ queueId, options, updateOptions }) {
   };
 
   const handleChangeForwardQueue = (value, index) => {
-    console.debug("Selected queue", value);
     options[index].forwardQueueId = `${value}`;
     if (options[index].forwardQueueId) {
       options[index].exitChatbot = false;
@@ -356,13 +379,13 @@ export function QueueOptionStepper({ queueId, options, updateOptions }) {
                     size="small"
                   />
                 }
-                label="Exit chatbot"
+                label="Encerrar chatbot"
               />
             </Grid>
 
             <Grid xs={12} sm={12} md={3} item>
               <FormControl className={classes.maxWidth}>
-                <InputLabel>Forward to Queue</InputLabel>
+                <InputLabel>Encaminhar para fila</InputLabel>
                 <Select
                   value={option.forwardQueueId}
                   onChange={event =>
@@ -373,7 +396,7 @@ export function QueueOptionStepper({ queueId, options, updateOptions }) {
                   disabled={option.exitChatbot && !option.forwardQueueId}
                 >
                   <MenuItem key="noqueue" value="">
-                    None
+                    Nenhuma
                   </MenuItem>
                   {queues.map(queue => (
                     <MenuItem key={queue.id} value={queue.id}>

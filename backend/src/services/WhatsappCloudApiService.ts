@@ -18,6 +18,11 @@ import FindOrCreateTicketService from "./TicketServices/FindOrCreateTicketServic
 import CreateMessageService from "./MessageServices/CreateMessageService";
 import { getIO } from "../libs/socket";
 import formatBody from "../helpers/Mustache";
+import {
+  findQueueOption as findQueueOptionFromTree,
+  normalizeQueueSelection as normalizeQueueSelectionFromTree,
+  sortQueueOptions
+} from "./QueueOptionService/QueueOptionTreeService";
 
 const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v26.0";
 const GRAPH_URL = `https://graph.facebook.com/${GRAPH_VERSION}`;
@@ -172,24 +177,13 @@ const getText = (message: any): string => {
 };
 
 const normalizeMenuSelection = (value: unknown): string =>
-  String(value || "")
-    .trim()
-    .replace(/^\[\s*|\s*\]$/g, "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase();
+  normalizeQueueSelectionFromTree(value);
 
 const findQueueOption = (
   options: QueueOption[] = [],
   selection: unknown
 ): QueueOption => {
-  const normalizedSelection = normalizeMenuSelection(selection);
-
-  return options.find(option =>
-    [option.option, option.title, option.id].some(
-      value => normalizeMenuSelection(value) === normalizedSelection
-    )
-  );
+  return findQueueOptionFromTree(options, selection);
 };
 
 const findQueue = (queues: Queue[], selection: unknown): Queue => {
@@ -245,7 +239,7 @@ const startCloudQueue = async (
   ticket: Ticket,
   queue: Queue
 ) => {
-  const options = queue.options || [];
+  const options = sortQueueOptions(queue.options || []);
   await ticket.update({
     queueId: queue.id,
     chatbot: options.length > 0,
@@ -267,6 +261,24 @@ const handleCloudChatbot = async (
 ) => {
   const queues = whatsapp.queues || [];
   if (!justCreated && !ticket.chatbot) return;
+  const command = normalizeMenuSelection(messageBody);
+
+  if (command === "menu") {
+    await ticket.update({ queueOptionId: null, chatbot: true });
+    const queue = queues.find(item => item.id === ticket.queueId);
+    if (queue) await startCloudQueue(whatsapp, ticket, queue);
+    return;
+  }
+
+  if (["sair", "cancelar", "atendente"].includes(command)) {
+    await ticket.update({ chatbot: false, queueOptionId: null });
+    await sendCloudBotText(
+      whatsapp,
+      ticket,
+      "Seu atendimento será encaminhado para um atendente."
+    );
+    return;
+  }
 
   if (justCreated && ticket.queueId) {
     const initialQueue = queues.find(item => item.id === ticket.queueId);
@@ -306,7 +318,7 @@ const handleCloudChatbot = async (
     ? await QueueOption.findByPk(ticket.queueOptionId)
     : null;
 
-  if (ticket.queueOptionId && messageBody === "#") {
+  if (ticket.queueOptionId && ["#", "voltar"].includes(command)) {
     const parentId = currentOption?.parentId || null;
     await ticket.update({ queueOptionId: parentId });
 
@@ -378,15 +390,20 @@ const handleCloudChatbot = async (
     }
   }
 
-  const availableOptions = ticket.queueOptionId
-    ? await QueueOption.findAll({
-        where: { parentId: ticket.queueOptionId },
-        order: [["option", "ASC"]]
-      })
-    : queue.options || [];
+  const availableOptions = sortQueueOptions(
+    ticket.queueOptionId
+      ? await QueueOption.findAll({
+          where: { parentId: ticket.queueOptionId },
+          order: [["option", "ASC"]]
+        })
+      : queue.options || []
+  );
   const option = findQueueOption(availableOptions, messageBody);
   if (!option) {
-    const body = currentOption?.message || queue.greetingMessage || "Escolha uma opção válida:";
+    const body =
+      currentOption?.message ||
+      queue.greetingMessage ||
+      "Escolha uma opção válida:";
     await sendCloudBotText(
       whatsapp,
       ticket,

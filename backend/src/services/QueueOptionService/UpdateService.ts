@@ -1,5 +1,6 @@
 import QueueOption from "../../models/QueueOption";
 import ShowService from "./ShowService";
+import { validateQueueOptionInput } from "./QueueOptionTreeService";
 
 interface QueueData {
   queueId?: number;
@@ -15,6 +16,7 @@ const UpdateService = async (
 ): Promise<QueueOption> => {
   const queueOption = await ShowService(queueOptionId);
 
+  await validateQueueOptionInput(queueOptionData, queueOption);
   await queueOption.update(queueOptionData);
 
   return queueOption;

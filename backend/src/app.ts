@@ -100,9 +100,26 @@ app.get("/public/*", (req, res) => {
 });
 
 app.use((req, _res, next) => {
-  const { method, url, query, body, headers } = req;
+  const maskSensitive = (value: unknown): unknown => {
+    if (!value || typeof value !== "object") return value;
+    if (Array.isArray(value)) return value.map(maskSensitive);
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) =>
+        /authorization|cookie|token|password|secret|apikey|api-key|body/i.test(key)
+          ? [key, "[REDACTED]"]
+          : [key, maskSensitive(item)]
+      )
+    );
+  };
+  const { method, url } = req;
   logger.trace(
-    { method, url, query, body, headers },
+    {
+      method,
+      url,
+      query: maskSensitive(req.query),
+      body: maskSensitive(req.body),
+      headers: maskSensitive(req.headers)
+    },
     `Incoming request: ${req.method} ${req.url}`
   );
   next();
