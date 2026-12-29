@@ -1134,6 +1134,28 @@ const emojiNumberOption = (number: number): string => {
   return number <= 10 ? numEmojis[number] : `[ ${number} ]`;
 };
 
+const normalizeMenuSelection = (value: unknown): string =>
+  String(value || "")
+    .trim()
+    .replace(/^\[\s*|\s*\]$/g, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase();
+
+const findQueueOption = (
+  options: QueueOption[] = [],
+  selection: unknown
+): QueueOption => {
+  const normalizedSelection = normalizeMenuSelection(selection);
+
+  return options.find(option => {
+    const values = [option.option, option.title, option.id];
+    return values.some(
+      value => normalizeMenuSelection(value) === normalizedSelection
+    );
+  });
+};
+
 const sendMenu = async (
   wbot: Session,
   ticket: Ticket,
@@ -1338,7 +1360,14 @@ const verifyQueue = async (
     )) === "enabled";
 
   const selectedOption = msg ? await getBodyMessage(msg?.message) : null;
-  const choosenQueue = selectedOption ? queues[+selectedOption - 1] : null;
+  const normalizedSelection = normalizeMenuSelection(selectedOption);
+  const choosenQueue = selectedOption
+    ? queues.find((queue, index) =>
+        [index + 1, queue.id, queue.name].some(
+          value => normalizeMenuSelection(value) === normalizedSelection
+        )
+      )
+    : null;
 
   const botText = async () => {
     let options = "";
@@ -1435,8 +1464,28 @@ const handleChartbot = async (
 
   const messageBody = await getBodyMessage(msg?.message);
 
-  if (messageBody === "#") {
+  // voltar para o menu anterior
+  if (!isNil(queue) && !isNil(ticket.queueOptionId) && messageBody === "#") {
+    const option = await QueueOption.findByPk(ticket.queueOptionId);
+    const parentId = option?.parentId || null;
+
+    await ticket.update({ queueOptionId: parentId });
+
+    if (parentId) {
+      const parentOption = await QueueOption.findByPk(parentId, {
+        include: [{ model: QueueOption, as: "options", required: false }]
+      });
+      if (parentOption) {
+        await sendMenu(wbot, ticket, parentOption);
+      }
+    } else {
+      await updateTicket(ticket, { chatbot: false, queueId: null });
+      await verifyQueue(wbot, msg, ticket, ticket.contact);
+    }
+    return;
+
     // voltar para o menu inicial
+  } else if (messageBody === "#") {
     await updateTicket(ticket, {
       queueOptionId: null,
       chatbot: false,
@@ -1444,31 +1493,14 @@ const handleChartbot = async (
     });
     await verifyQueue(wbot, msg, ticket, ticket.contact);
     return;
-  }
-
-  // voltar para o menu anterior
-  if (!isNil(queue) && !isNil(ticket.queueOptionId) && messageBody === "#") {
-    const option = await QueueOption.findByPk(ticket.queueOptionId);
-    await ticket.update({ queueOptionId: option?.parentId });
 
     // escolheu uma opção
   } else if (!isNil(queue) && !isNil(ticket.queueOptionId)) {
-    const count = await QueueOption.count({
-      where: { parentId: ticket.queueOptionId }
+    const childOptions = await QueueOption.findAll({
+      where: { parentId: ticket.queueOptionId },
+      order: [[Sequelize.cast(Sequelize.col("option"), "INTEGER"), "ASC"]]
     });
-    let option: QueueOption = null;
-    if (count === 1) {
-      option = await QueueOption.findOne({
-        where: { parentId: ticket.queueOptionId }
-      });
-    } else {
-      option = await QueueOption.findOne({
-        where: {
-          option: messageBody || "",
-          parentId: ticket.queueOptionId
-        }
-      });
-    }
+    const option = findQueueOption(childOptions, messageBody);
     if (option) {
       await ticket.update({ queueOptionId: option?.id });
       // if (option.mediaPath !== null && option.mediaPath !== "")  {
@@ -1489,7 +1521,7 @@ const handleChartbot = async (
     isNil(ticket.queueOptionId) &&
     !dontReadTheFirstQuestion
   ) {
-    const option = queue?.options.find(o => o.option === messageBody);
+    const option = findQueueOption(queue?.options, messageBody);
     if (option) {
       await ticket.update({ queueOptionId: option?.id });
     } else if (
@@ -1548,6 +1580,12 @@ const handleChartbot = async (
         [Sequelize.cast(Sequelize.col("options.option"), "INTEGER"), "ASC"]
       ]
     });
+
+    if (!currentOption) {
+      await updateTicket(ticket, { queueOptionId: null, chatbot: true });
+      await sendMenu(wbot, ticket, queue);
+      return;
+    }
 
     const tributaryMode = detectTributaryMode(
       currentOption?.title,
@@ -1617,7 +1655,7 @@ const handleChartbot = async (
     }
 
     if (currentOption.exitChatbot || currentOption.forwardQueueId) {
-      const text = formatBody(`${currentOption.message.trim()}`, ticket);
+      const text = formatBody(`${currentOption.message?.trim() || ""}`, ticket);
 
       if (filePath) {
         optionsMsg.caption = text || undefined;
@@ -1653,8 +1691,13 @@ const handleChartbot = async (
       await verifyMediaMessage(sentMessage, ticket, ticket.contact);
     }
 
-    if (currentOption.options.length > -1) {
+    if (currentOption?.options?.length > 0) {
       await sendMenu(wbot, ticket, currentOption);
+    } else if (currentOption?.message?.trim()) {
+      const sentMessage = await wbot.sendMessage(getJidOf(ticket), {
+        text: formatBody(currentOption.message.trim(), ticket)
+      });
+      await verifyMessage(sentMessage, ticket, ticket.contact);
     }
   }
 };

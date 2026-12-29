@@ -161,12 +161,45 @@ const getText = (message: any): string => {
   if (message.type === "button") return message.button?.text || "";
   if (message.type === "interactive") {
     return (
+      message.interactive?.button_reply?.id ||
+      message.interactive?.list_reply?.id ||
       message.interactive?.button_reply?.title ||
       message.interactive?.list_reply?.title ||
       ""
     );
   }
   return message[message.type]?.caption || `[${message.type}]`;
+};
+
+const normalizeMenuSelection = (value: unknown): string =>
+  String(value || "")
+    .trim()
+    .replace(/^\[\s*|\s*\]$/g, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase();
+
+const findQueueOption = (
+  options: QueueOption[] = [],
+  selection: unknown
+): QueueOption => {
+  const normalizedSelection = normalizeMenuSelection(selection);
+
+  return options.find(option =>
+    [option.option, option.title, option.id].some(
+      value => normalizeMenuSelection(value) === normalizedSelection
+    )
+  );
+};
+
+const findQueue = (queues: Queue[], selection: unknown): Queue => {
+  const normalizedSelection = normalizeMenuSelection(selection);
+
+  return queues.find((queue, index) =>
+    [index + 1, queue.id, queue.name].some(
+      value => normalizeMenuSelection(value) === normalizedSelection
+    )
+  );
 };
 
 const sendCloudBotText = async (
@@ -203,6 +236,9 @@ const sendCloudBotText = async (
 
 const queueMenu = (queues: Queue[]) =>
   queues.map((queue, index) => `*[ ${index + 1} ]* - ${queue.name}`).join("\n");
+
+const queueOptionMenu = (options: QueueOption[]) =>
+  options.map(option => `*[ ${option.option} ]* - ${option.title}`).join("\n");
 
 const startCloudQueue = async (
   whatsapp: Whatsapp,
@@ -244,7 +280,7 @@ const handleCloudChatbot = async (
   }
 
   if (!ticket.queueId) {
-    const selectedQueue = queues[Number(messageBody) - 1];
+    const selectedQueue = findQueue(queues, messageBody);
     if (selectedQueue) {
       await startCloudQueue(whatsapp, ticket, selectedQueue);
       return;
@@ -315,9 +351,7 @@ const handleCloudChatbot = async (
     }
   }
 
-  const option = (queue.options || []).find(
-    item => item.option === messageBody.trim()
-  );
+  const option = findQueueOption(queue.options || [], messageBody);
   if (!option) {
     await sendCloudBotText(
       whatsapp,
@@ -332,15 +366,33 @@ const handleCloudChatbot = async (
   }
 
   await ticket.update({ queueOptionId: option.id });
-  if (option.message?.trim()) {
-    await sendCloudBotText(whatsapp, ticket, option.message);
-  }
   if (option.exitChatbot || option.forwardQueueId) {
     await ticket.update({
       chatbot: false,
       queueOptionId: option.exitChatbot ? null : option.id,
       queueId: option.forwardQueueId || ticket.queueId
     });
+    if (option.message?.trim()) {
+      await sendCloudBotText(whatsapp, ticket, option.message);
+    }
+    return;
+  }
+
+  const childOptions = await QueueOption.findAll({
+    where: { parentId: option.id },
+    order: [["option", "ASC"]]
+  });
+
+  if (childOptions.length > 0) {
+    await sendCloudBotText(
+      whatsapp,
+      ticket,
+      [option.message?.trim(), queueOptionMenu(childOptions)]
+        .filter(Boolean)
+        .join("\n\n")
+    );
+  } else if (option.message?.trim()) {
+    await sendCloudBotText(whatsapp, ticket, option.message);
   }
 };
 
