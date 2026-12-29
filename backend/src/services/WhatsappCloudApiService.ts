@@ -161,6 +161,8 @@ const getText = (message: any): string => {
   if (message.type === "button") return message.button?.text || "";
   if (message.type === "interactive") {
     return (
+      message.interactive?.button_reply?.id ||
+      message.interactive?.list_reply?.id ||
       message.interactive?.button_reply?.title ||
       message.interactive?.list_reply?.title ||
       ""
@@ -201,6 +203,66 @@ const sendCloudBotText = async (
   });
 };
 
+const truncateMenuText = (value: string, maxLength: number): string => {
+  const text = String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return text.length > maxLength
+    ? `${text.slice(0, maxLength - 1).trim()}…`
+    : text;
+};
+
+const sendCloudListMessage = async (
+  whatsapp: Whatsapp,
+  ticket: Ticket,
+  body: string,
+  rows: Array<{ id: string; title: string; description?: string }>
+) => {
+  const formattedBody = formatBody(body, ticket);
+  const response = await graphRequest(whatsapp, {
+    recipient_type: "individual",
+    to: ticket.contact.number.replace(/\D/g, ""),
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: formattedBody },
+      action: {
+        button: "Selecione aqui",
+        sections: [
+          {
+            title: "Opções",
+            rows: rows.map(row => ({
+              id: String(row.id),
+              title: truncateMenuText(row.title, 24),
+              ...(row.description
+                ? { description: truncateMenuText(row.description, 72) }
+                : {})
+            }))
+          }
+        ]
+      }
+    }
+  });
+  const messageId = response?.messages?.[0]?.id;
+  if (!messageId) throw new AppError("ERR_WHATSAPP_CLOUD_API");
+
+  await CreateMessageService({
+    messageData: {
+      id: messageId,
+      ticketId: ticket.id,
+      contactId: ticket.contactId,
+      body: formattedBody,
+      fromMe: true,
+      read: true,
+      ack: 1,
+      remoteJid: `${ticket.contact.number}@s.whatsapp.net`,
+      dataJson: JSON.stringify(response)
+    },
+    companyId: ticket.companyId
+  });
+};
+
 const queueMenu = (queues: Queue[]) =>
   queues.map((queue, index) => `*[ ${index + 1} ]* - ${queue.name}`).join("\n");
 
@@ -217,13 +279,27 @@ const startCloudQueue = async (
   });
   ticket.queue = queue;
 
-  const menu = options
-    .map(option => `*[ ${option.option} ]* - ${option.title}`)
-    .join("\n");
-  const body = [queue.greetingMessage?.trim(), menu]
-    .filter(Boolean)
-    .join("\n\n");
-  await sendCloudBotText(whatsapp, ticket, body);
+  if (options.length > 0 && options.length <= 10) {
+    await sendCloudListMessage(
+      whatsapp,
+      ticket,
+      queue.greetingMessage || "Escolha uma opção:",
+      options.map(option => ({
+        id: String(option.option),
+        title: option.title,
+        description: option.message
+      }))
+    );
+  } else {
+    const menu = options
+      .map(option => `*[ ${option.option} ]* - ${option.title}`)
+      .join("\n");
+    await sendCloudBotText(
+      whatsapp,
+      ticket,
+      [queue.greetingMessage?.trim(), menu].filter(Boolean).join("\n\n")
+    );
+  }
 };
 
 const handleCloudChatbot = async (
@@ -252,13 +328,25 @@ const handleCloudChatbot = async (
 
     if (queues.length > 1) {
       await ticket.update({ chatbot: true });
-      await sendCloudBotText(
-        whatsapp,
-        ticket,
-        `${whatsapp.greetingMessage || "Olá! Escolha uma opção:"}\n\n${queueMenu(
-          queues
-        )}`
-      );
+      if (queues.length <= 10) {
+        await sendCloudListMessage(
+          whatsapp,
+          ticket,
+          whatsapp.greetingMessage || "Olá! Escolha uma opção:",
+          queues.map((queue, index) => ({
+            id: String(index + 1),
+            title: queue.name
+          }))
+        );
+      } else {
+        await sendCloudBotText(
+          whatsapp,
+          ticket,
+          `${whatsapp.greetingMessage || "Olá! Escolha uma opção:"}\n\n${queueMenu(
+            queues
+          )}`
+        );
+      }
     } else if (queues.length === 1) {
       await startCloudQueue(whatsapp, ticket, queues[0]);
     } else if (justCreated && whatsapp.greetingMessage?.trim()) {

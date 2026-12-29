@@ -1134,6 +1134,16 @@ const emojiNumberOption = (number: number): string => {
   return number <= 10 ? numEmojis[number] : `[ ${number} ]`;
 };
 
+const truncateMenuText = (value: string, maxLength: number): string => {
+  const text = String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return text.length > maxLength
+    ? `${text.slice(0, maxLength - 1).trim()}…`
+    : text;
+};
+
 const sendMenu = async (
   wbot: Session,
   ticket: Ticket,
@@ -1170,11 +1180,57 @@ const sendMenu = async (
       )}`;
     }
 
-    const textMessage = {
-      text: formatBody(`${message}\n\n${options}`, ticket)
-    };
+    const jid = getJidOf(ticket);
 
-    const sendMsg = await wbot.sendMessage(getJidOf(ticket), textMessage);
+    // O WhatsApp renderiza a lista nativa e seus controles visuais. O limite
+    // de dez opções mantém compatibilidade com os clientes que suportam esse
+    // formato; listas maiores continuam usando o menu textual.
+    const maxNativeOptions = sendBackToMain ? 9 : 10;
+    if (
+      currentOption.options.length > 0 &&
+      currentOption.options.length <= maxNativeOptions
+    ) {
+      const rows: Array<{
+        rowId: string;
+        title: string;
+        description?: string;
+      }> = currentOption.options.map(option => ({
+        rowId: String(option.option),
+        title: truncateMenuText(option.title, 24),
+        description: truncateMenuText(option.message, 72) || undefined
+      }));
+
+      if (sendBackToMain) {
+        rows.push({
+          rowId: "#",
+          title: truncateMenuText(_t("Back to Main Menu", ticket), 24)
+        });
+      }
+
+      try {
+        const listMessage = {
+          title: truncateMenuText(_t("Service menu", ticket), 60),
+          text: formatBody(message || "", ticket),
+          buttonText: truncateMenuText(_t("Select here", ticket), 20),
+          sections: [
+            {
+              title: truncateMenuText(_t("Options", ticket), 24),
+              rows
+            }
+          ]
+        };
+
+        const sendMsg = await wbot.sendMessage(jid, listMessage);
+        await verifyMessage(sendMsg, ticket, ticket.contact);
+        return;
+      } catch (error) {
+        logger.warn({ error }, "native WhatsApp menu failed; using text menu");
+      }
+    }
+
+    const sendMsg = await wbot.sendMessage(jid, {
+      text: formatBody(`${message}\n\n${options}`, ticket)
+    });
 
     await verifyMessage(sendMsg, ticket, ticket.contact);
   };
