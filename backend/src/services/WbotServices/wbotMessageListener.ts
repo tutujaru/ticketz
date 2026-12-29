@@ -1156,6 +1156,16 @@ const findQueueOption = (
   });
 };
 
+const truncateMenuText = (value: unknown, maxLength: number): string => {
+  const text = String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return text.length > maxLength
+    ? `${text.slice(0, maxLength - 1).trim()}…`
+    : text;
+};
+
 const sendMenu = async (
   wbot: Session,
   ticket: Ticket,
@@ -1192,11 +1202,52 @@ const sendMenu = async (
       )}`;
     }
 
-    const textMessage = {
-      text: formatBody(`${message}\n\n${options}`, ticket)
-    };
+    const maxNativeOptions = sendBackToMain ? 9 : 10;
+    if (
+      currentOption.options.length > 0 &&
+      currentOption.options.length <= maxNativeOptions
+    ) {
+      const rows = currentOption.options.map(option => ({
+        rowId: String(option.id),
+        title: truncateMenuText(option.title, 24),
+        description: truncateMenuText(option.message, 72) || undefined
+      }));
 
-    const sendMsg = await wbot.sendMessage(getJidOf(ticket), textMessage);
+      if (sendBackToMain) {
+        rows.push({
+          rowId: "#",
+          title: truncateMenuText(_t("Voltar ao menu principal", ticket), 24),
+          description: undefined
+        });
+      }
+
+      try {
+        const listMessage = {
+          title: truncateMenuText(_t("Menu de atendimento", ticket), 60),
+          text: formatBody(
+            message || _t("Escolha uma opção:", ticket),
+            ticket
+          ),
+          buttonText: truncateMenuText(_t("Selecione aqui", ticket), 20),
+          sections: [
+            {
+              title: truncateMenuText(_t("Opções", ticket), 24),
+              rows
+            }
+          ]
+        };
+
+        const sendMsg = await wbot.sendMessage(getJidOf(ticket), listMessage);
+        await verifyMessage(sendMsg, ticket, ticket.contact);
+        return;
+      } catch (error) {
+        logger.warn({ error }, "native WhatsApp menu failed; using text menu");
+      }
+    }
+
+    const sendMsg = await wbot.sendMessage(getJidOf(ticket), {
+      text: formatBody(`${message || ""}\n\n${options}`, ticket)
+    });
 
     await verifyMessage(sendMsg, ticket, ticket.contact);
   };
