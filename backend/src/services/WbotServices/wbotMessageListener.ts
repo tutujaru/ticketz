@@ -1594,7 +1594,12 @@ const handleChartbot = async (
     }
   }
 
-  await ticket.reload();
+  await ticket.reload({
+    include: [
+      { model: Contact, as: "contact" },
+      { model: Queue, as: "queue" }
+    ]
+  });
 
   /* * /
   if (!isNil(queue) && isNil(ticket.queueOptionId)) {
