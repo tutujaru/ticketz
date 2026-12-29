@@ -278,6 +278,14 @@ const TicketsManagerTabs = () => {
           </div>
         ) : (
           <>
+            {tab === "closed" && profile === "admin" && (
+              <Box style={{ minWidth: 280, marginRight: 8 }}>
+                <ContactSelect
+                  onSelected={contactId => setSelectedContact(contactId)}
+                  allowCreate={false}
+                />
+              </Box>
+            )}
             <Button
               variant="outlined"
               color="primary"
@@ -377,6 +385,7 @@ const TicketsManagerTabs = () => {
         <TicketsList
           status="closed"
           showAll={true}
+          contactId={profile === "admin" ? selectedContact : undefined}
           selectedQueueIds={selectedQueueIds}
           showTabGroups={showTabGroups}
         />

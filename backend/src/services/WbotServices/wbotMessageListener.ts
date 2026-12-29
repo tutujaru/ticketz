@@ -48,7 +48,8 @@ import Queue from "../../models/Queue";
 import QueueOption from "../../models/QueueOption";
 import {
   findQueueOption as findQueueOptionFromTree,
-  normalizeQueueSelection as normalizeQueueSelectionFromTree
+  normalizeQueueSelection as normalizeQueueSelectionFromTree,
+  isExternalConversationClosureMessage
 } from "../QueueOptionService/QueueOptionTreeService";
 import VerifyCurrentSchedule, {
   ScheduleResult
@@ -1462,10 +1463,14 @@ const handleChartbot = async (
   }
 
   if (["sair", "cancelar", "atendente"].includes(command)) {
-    await updateTicket(ticket, { queueOptionId: null, chatbot: false });
-    const whatsapp = await Whatsapp.findByPk(ticket.whatsappId);
-    const transferMessage = whatsapp?.transferMessage?.trim();
-    const text = transferMessage || "Seu atendimento será encaminhado para um atendente.";
+    await updateTicket(ticket, {
+      queueOptionId: null,
+      chatbot: false,
+      status: "closed",
+      justClose: true
+    });
+    const text =
+      "Seu atendimento foi encerrado. Quando precisar, envie uma nova mensagem.";
     const sentMessage = await wbot.sendMessage(getJidOf(ticket), {
       text: formatBody(text, ticket)
     });
@@ -2189,6 +2194,16 @@ const handleMessage = async (
     }
 
     if (ticket.queue && ticket.chatbot) {
+      const messageBody = await getBodyMessage(msg?.message);
+      if (isExternalConversationClosureMessage(messageBody)) {
+        await updateTicket(ticket, {
+          chatbot: false,
+          queueOptionId: null,
+          status: "closed",
+          justClose: true
+        });
+        return;
+      }
       await handleChartbot(ticket, msg, wbot, dontReadTheFirstQuestion);
     }
   } catch (err) {

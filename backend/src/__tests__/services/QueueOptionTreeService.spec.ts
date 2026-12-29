@@ -1,5 +1,6 @@
 import {
   findQueueOption,
+  isExternalConversationClosureMessage,
   normalizeQueueSelection,
   sortQueueOptions
 } from "../../services/QueueOptionService/QueueOptionTreeService";
@@ -26,5 +27,14 @@ describe("QueueOptionTreeService", () => {
     const sorted = sortQueueOptions(options);
     expect(sorted.map(option => option.option)).toEqual(["1", "2"]);
     expect(options[0].option).toBe("2");
+  });
+
+  it("identifica finalização enviada por outro sistema sem fechar negativas", () => {
+    expect(isExternalConversationClosureMessage("Seu chamado foi finalizado.")).toBe(
+      true
+    );
+    expect(isExternalConversationClosureMessage("Meu chamado não foi finalizado")).toBe(
+      false
+    );
   });
 });

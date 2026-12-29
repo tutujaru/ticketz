@@ -20,9 +20,11 @@ import { getIO } from "../libs/socket";
 import formatBody from "../helpers/Mustache";
 import {
   findQueueOption as findQueueOptionFromTree,
+  isExternalConversationClosureMessage,
   normalizeQueueSelection as normalizeQueueSelectionFromTree,
   sortQueueOptions
 } from "./QueueOptionService/QueueOptionTreeService";
+import UpdateTicketService from "./TicketServices/UpdateTicketService";
 
 const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v26.0";
 const GRAPH_URL = `https://graph.facebook.com/${GRAPH_VERSION}`;
@@ -260,6 +262,20 @@ const handleCloudChatbot = async (
   justCreated: boolean
 ) => {
   const queues = whatsapp.queues || [];
+  if (isExternalConversationClosureMessage(messageBody) && ticket.chatbot) {
+    await UpdateTicketService({
+      ticketData: {
+        chatbot: false,
+        queueOptionId: null,
+        status: "closed",
+        justClose: true
+      },
+      ticketId: ticket.id,
+      companyId: ticket.companyId,
+      dontRunChatbot: true
+    });
+    return;
+  }
   if (!justCreated && !ticket.chatbot) return;
   const command = normalizeMenuSelection(messageBody);
 
@@ -271,11 +287,21 @@ const handleCloudChatbot = async (
   }
 
   if (["sair", "cancelar", "atendente"].includes(command)) {
-    await ticket.update({ chatbot: false, queueOptionId: null });
+    await UpdateTicketService({
+      ticketData: {
+        chatbot: false,
+        queueOptionId: null,
+        status: "closed",
+        justClose: true
+      },
+      ticketId: ticket.id,
+      companyId: ticket.companyId,
+      dontRunChatbot: true
+    });
     await sendCloudBotText(
       whatsapp,
       ticket,
-      "Seu atendimento será encaminhado para um atendente."
+      "Seu atendimento foi encerrado. Quando precisar, envie uma nova mensagem."
     );
     return;
   }

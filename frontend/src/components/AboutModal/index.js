@@ -34,12 +34,18 @@ const useStyles = makeStyles(theme => ({
     }
   },
   logoImg: {
-    width: "100%",
+    display: "block",
+    width: "min(72%, 320px)",
+    maxHeight: 110,
+    objectFit: "contain",
     margin: "0 auto",
     content: `url("${theme.calculatedLogo()}")`
   },
   ticketzLogoImg: {
-    width: "100%",
+    display: "block",
+    width: "min(72%, 320px)",
+    maxHeight: 110,
+    objectFit: "contain",
     margin: "0 auto",
     content: "url(" + (theme.mode === "light" ? logo : logoDark) + ")"
   },

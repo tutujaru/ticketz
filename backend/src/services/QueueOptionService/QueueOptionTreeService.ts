@@ -11,6 +11,21 @@ export const normalizeQueueSelection = (value: unknown): string =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase();
 
+export const isExternalConversationClosureMessage = (value: unknown): boolean => {
+  const message = normalizeQueueSelection(value);
+  if (!message || /\bnao\b.*\b(finalizad|encerrad|concluid)/.test(message)) {
+    return false;
+  }
+  return (
+    /\b(seu\s+)?(chamado|atendimento|solicitacao|ticket)\b.*\b(finalizad|encerrad|concluid)/.test(
+      message
+    ) ||
+    /\b(chamado|atendimento|solicitacao|ticket)\b.*\b(foi|esta)\b.*\b(finalizad|encerrad|concluid)/.test(
+      message
+    )
+  );
+};
+
 export const findQueueOption = (
   options: QueueOption[] = [],
   selection: unknown
